@@ -1,5 +1,10 @@
-"""In bảng so sánh từ các lượt đã chạy: bài báo, DisLoRA, OLoRA (trung bình ± độ lệch chuẩn qua các seed)."""
+"""In bảng so sánh: bài báo, DisLoRA, OLoRA (trung bình ± độ lệch chuẩn qua các seed).
+
+python compare.py           # từ các lượt bạn vừa chạy trong results/
+python compare.py --nhom    # từ điểm từng seed của nhóm trong ket_qua/, không cần GPU
+"""
 import argparse
+import csv
 import glob
 import json
 import os
@@ -8,7 +13,9 @@ from statistics import mean, stdev
 from scipy.stats import ttest_ind
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--out", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "results"))
+HERE = os.path.dirname(os.path.abspath(__file__))
+parser.add_argument("--out", default=os.path.join(HERE, "results"))
+parser.add_argument("--nhom", action="store_true", help="Dùng kết quả của nhóm trong ket_qua/tung_seed.csv")
 args = parser.parse_args()
 # Bảng 1 của bài báo, DisLoRA r = 16
 PAPER = {"sst2": ("SST-2", "Accuracy", "95.65 ± 0.42"), "mrpc": ("MRPC", "F1", "93.12 ± 0.57"),
@@ -18,6 +25,10 @@ PAPER = {"sst2": ("SST-2", "Accuracy", "95.65 ± 0.42"), "mrpc": ("MRPC", "F1", 
 
 def scores(method, task):
     """Điểm ở epoch có validation loss nhỏ nhất, như code của tác giả DisLoRA."""
+    if args.nhom:  # OLoRA: LR 3e-4, là LR dùng trong bảng kết quả
+        with open(os.path.join(HERE, "ket_qua", "tung_seed.csv"), encoding="utf-8") as f:
+            return [float(r[f"seed_{s}"]) for r in csv.DictReader(f) for s in range(42, 47)
+                    if r["phuong_phap"].lower() == method and r["tap"] == PAPER[task][0] and (method == "dislora" or r["lr"] == "0.0003")]
     return [100 * json.load(open(f))["score_min_loss"] for f in sorted(glob.glob(os.path.join(args.out, method, task, "seed*.json")))]
 
 
